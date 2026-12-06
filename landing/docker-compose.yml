@@ -1,0 +1,17 @@
+name: omega-id3tag-site
+
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      omega-core-shared:
+        aliases:
+          - omega-id3tag-site-web
+
+networks:
+  omega-core-shared:
+    external: true
+    name: omega-core_default

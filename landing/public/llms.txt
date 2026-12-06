@@ -1,0 +1,13 @@
+# Omega ID3 Tag Editor
+> Windows desktop MP3 ID3 tag editor built with Rust and Tauri.
+
+- Website: https://id3tag.omegaprojects.de/
+- Direct Windows Installer Download: https://id3tag.omegaprojects.de/download/latest
+- Source Code: https://github.com/OmegaProjct/omega-id3-tag-editor
+- Contact: info.omegaprojects@gmail.com
+
+## Key Capabilities
+- Folder pre-scan with attribute table (title, artist, album, album artist, year, track number, genre, cover, ISRC, duration)
+- User-configurable 3-bucket rule matrix (Complete, Partial, Empty/Minimal)
+- Audio-first Chromaprint / AcoustID fingerprinting with automatic text fallback (Deezer, Apple/iTunes, MusicBrainz)
+- Safe draft preview, write-protection by default, single & batch editing, built-in preview player without Windows file locks

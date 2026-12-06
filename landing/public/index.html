@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Omega ID3 Tag Editor — MP3-Massen-Tagging für Windows</title>
+    <meta
+      name="description"
+      content="Desktop-App für Windows in Rust und Tauri: MP3-Ordner vorab scannen, nach eigenen Regeln sortieren, per Klang und Datenbanken taggen, probehören und sicher speichern."
+    />
+    <link rel="canonical" href="https://id3tag.omegaprojects.de/" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Omega ID3 Tag Editor" />
+    <meta
+      property="og:description"
+      content="MP3-Ordner vorab scannen, frei nach Attribut-Regeln sortieren, per Klang-Fingerabdruck taggen und sauber speichern."
+    />
+    <meta property="og:url" content="https://id3tag.omegaprojects.de/" />
+    <meta property="og:image" content="https://id3tag.omegaprojects.de/logo.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Omega ID3 Tag Editor" />
+    <meta name="twitter:description" content="Batch-MP3-Tag-Editor für Windows mit Ordner-Vorabscan und Klang-Erkennung." />
+    <meta name="twitter:image" content="https://id3tag.omegaprojects.de/logo.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Omega ID3 Tag Editor",
+        "operatingSystem": "Windows 10, Windows 11",
+        "applicationCategory": "MultimediaApplication",
+        "url": "https://id3tag.omegaprojects.de/",
+        "downloadUrl": "https://id3tag.omegaprojects.de/download/latest",
+        "softwareVersion": "0.1.0",
+        "author": {
+          "@type": "Organization",
+          "name": "Omega Projects",
+          "email": "info.omegaprojects@gmail.com"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand-link">
+          <img src="/logo.png" alt="Omega ID3 Tag Editor Logo" width="32" height="32" />
+          <span>Omega ID3 Tag Editor</span>
+        </a>
+        <div class="header-actions">
+          <button id="langToggle" class="lang-btn" type="button">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <div class="hero-logo">
+          <img src="/logo.png" alt="Omega ID3 Tag Editor" width="120" height="120" />
+        </div>
+        <h1 data-i18n="heroTitle">MP3-Sammlungen sauber taggen. Ohne Rätselraten.</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          Kostenlose Windows-Desktop-App in Rust und Tauri: Ordner vorab scannen, per eigener Regel-Matrix sortieren,
+          Songs über Klang-Fingerabdruck und Musikdatenbanken vervollständigen, probehören und kontrolliert speichern.
+        </p>
+
+        <div class="cta-row">
+          <a id="downloadBtn" href="/download/latest" class="btn btn-primary" download>
+            <span data-i18n="downloadCta">Für Windows herunterladen</span>
+            <span id="releaseMeta" class="release-meta"></span>
+          </a>
+          <a
+            id="githubBtn"
+            href="https://github.com/OmegaProjct/omega-id3-tag-editor"
+            class="btn btn-secondary"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-i18n="githubCta"
+          >
+            Auf GitHub ansehen
+          </a>
+        </div>
+        <p id="downloadNote" class="download-note" data-i18n="downloadNote">
+          Direkter Setup-Download für Windows (x64) · Open Source unter MIT-Lizenz
+        </p>
+      </section>
+
+      <section class="features-grid" aria-label="Funktionen">
+        <article class="feature-card">
+          <h2 data-i18n="f1Title">Ordner-Vorabscan &amp; Regel-Matrix</h2>
+          <p data-i18n="f1Body">
+            Alle MP3-Attribute in einer Tabelle prüfen und pro Gruppe („Hat alles“, „Hat manche“, „Hat nichts“) selbst
+            festlegen, welche Felder Pflicht sind oder fehlen müssen.
+          </p>
+        </article>
+        <article class="feature-card">
+          <h2 data-i18n="f2Title">Klang-Erkennung &amp; Katalog-Abgleich</h2>
+          <p data-i18n="f2Body">
+            Akustischer Fingerabdruck erkennt auch falsch benannte Dateien; Deezer, Apple/iTunes und MusicBrainz
+            liefern Titel, Album, Jahr, Genre, ISRC und Cover – inklusive Remix-Schutz.
+          </p>
+        </article>
+        <article class="feature-card">
+          <h2 data-i18n="f3Title">Sichere Vorschau &amp; Handbearbeitung</h2>
+          <p data-i18n="f3Body">
+            Alle Treffer landen zuerst als Entwurf. Vorhandene Tags bleiben standardmäßig geschützt; Einzel- und
+            Sammelbearbeitung erlauben jederzeit manuelle Feinkorrekturen.
+          </p>
+        </article>
+        <article class="feature-card">
+          <h2 data-i18n="f4Title">Vorhör-Player &amp; Dropbox-Ordner</h2>
+          <p data-i18n="f4Body">
+            Integrierter Player spielt direkt ohne Windows-Dateisperre – du kannst während des Hörens speichern,
+            umbenennen und Änderungen automatisch über deinen Dropbox-Ordner synchronisieren.
+          </p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>© Omega Projects · <a href="mailto:info.omegaprojects@gmail.com">info.omegaprojects@gmail.com</a></span>
+        <nav class="footer-links">
+          <a href="/impressum.html" data-i18n="imprint">Impressum</a>
+          <a href="/datenschutz.html" data-i18n="privacy">Datenschutz</a>
+          <a
+            href="https://github.com/OmegaProjct/omega-id3-tag-editor"
+            target="_blank"
+            rel="noopener noreferrer"
+          >GitHub</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

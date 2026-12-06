@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://id3tag.omegaprojects.de/sitemap.xml

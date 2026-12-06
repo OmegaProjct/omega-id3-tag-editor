@@ -1,0 +1,34 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+target/
+Cargo.lock
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+secrets/
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary test artifacts & internal agent docs
+tmp/
+temp/
+ANFORDERUNGSVERTRAG.md
+ENTWICKLERTAGEBUCH.md
+landing/node_modules/
+landing/dist/
