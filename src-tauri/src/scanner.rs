@@ -130,7 +130,10 @@ pub fn scan_single_mp3(path: &Path, rules: &RuleMatrixConfig) -> ScannedTrack {
                     has_cover = true;
                     meta.cover_mime = Some(pic.mime_type.clone());
                     meta.cover_bytes = Some(pic.data.len());
-                    if let Ok((w, h)) = image::load_from_memory(&pic.data).map(|img| (img.width(), img.height())) {
+                    if let Some((w, h)) = image::ImageReader::new(std::io::Cursor::new(&pic.data))
+                        .with_guessed_format()
+                        .ok()
+                        .and_then(|reader| reader.into_dimensions().ok()) {
                         meta.cover_width = Some(w);
                         meta.cover_height = Some(h);
                     }

@@ -27,6 +27,7 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const loadedForPathRef = useRef<string | null>(null);
+  const loadRequest = useRef(0);
   const prevTriggerRef = useRef<number>(autoPlayTrigger);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -47,12 +48,14 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
   };
 
   const loadAndPlay = async (target: ScannedTrack) => {
+    const request = ++loadRequest.current;
     setError(null);
     setLoadingAudio(true);
     try {
-      const bytes = await invoke<number[]>('read_audio_for_preview', { filePath: target.filePath });
+      const bytes = await invoke<ArrayBuffer>('read_audio_for_preview', { filePath: target.filePath });
+      if (request !== loadRequest.current) return;
       revokeCurrent();
-      const blob = new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' });
+      const blob = new Blob([bytes], { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
       blobUrlRef.current = url;
       loadedForPathRef.current = target.filePath;
@@ -60,13 +63,14 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
         audioRef.current.src = url;
         audioRef.current.volume = muted ? 0 : volume;
         await audioRef.current.play();
-        setIsPlaying(true);
+        if (request === loadRequest.current) setIsPlaying(true);
       }
     } catch (err) {
+      if (request !== loadRequest.current) return;
       setError(`${tr.playerError}: ${String(err)}`);
       setIsPlaying(false);
     } finally {
-      setLoadingAudio(false);
+      if (request === loadRequest.current) setLoadingAudio(false);
     }
   };
 
@@ -80,7 +84,9 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
       audioRef.current.pause();
       audioRef.current.removeAttribute('src');
     }
+    loadRequest.current += 1;
     revokeCurrent();
+    setLoadingAudio(false);
     setIsPlaying(false);
     setCurrentTime(0);
     setError(null);
@@ -113,6 +119,7 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
 
   useEffect(() => {
     return () => {
+      loadRequest.current += 1;
       revokeCurrent();
     };
   }, []);
@@ -142,7 +149,7 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
+      if (e.code !== 'Space' || e.repeat || document.querySelector('dialog[open]')) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
       if (!track) return;
@@ -230,6 +237,7 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
           </span>
           <input
             type="range"
+            aria-label={tr.playerPosition}
             min={0}
             max={Math.max(duration, 1)}
             step={0.5}
@@ -249,11 +257,12 @@ export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPr
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button className="btn" style={{ padding: '5px 7px' }} onClick={() => setMuted((m) => !m)} type="button">
+        <button className="btn" style={{ padding: '5px 7px' }} onClick={() => setMuted((m) => !m)} type="button" aria-label={muted ? tr.playerUnmute : tr.playerMute}>
           {muted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
         </button>
         <input
           type="range"
+          aria-label={tr.playerVolume}
           min={0}
           max={1}
           step={0.02}

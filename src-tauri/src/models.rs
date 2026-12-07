@@ -140,6 +140,9 @@ pub struct SaveOptions {
 #[serde(rename_all = "camelCase")]
 pub struct TrackSaveRequest {
     pub file_path: String,
+    pub file_name_stem: Option<String>,
+    #[serde(default)]
+    pub rename_only: bool,
     pub metadata: TrackMetadata,
     pub custom_cover_path: Option<String>,
     pub custom_cover_base64: Option<String>,

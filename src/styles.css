@@ -7,7 +7,7 @@
   --border-strong: #323b54;
   --text-primary: #f1f4f9;
   --text-secondary: #98a2b8;
-  --text-muted: #667085;
+  --text-muted: #8994ab;
   --accent-cyan: #06b6d4;
   --accent-cyan-soft: rgba(6, 182, 212, 0.14);
   --status-complete: #10b981;
@@ -35,7 +35,7 @@ body,
   width: 100%;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   overflow: hidden;
@@ -90,8 +90,7 @@ select:focus-visible {
   color: var(--text-primary);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms var(--ease-out-snappy), border-color 140ms var(--ease-out-snappy),
-    transform 80ms var(--ease-out-snappy);
+  transition: background-color 140ms var(--ease-out-snappy), border-color 140ms var(--ease-out-snappy);
   white-space: nowrap;
 }
 
@@ -101,7 +100,7 @@ select:focus-visible {
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  filter: brightness(0.9);
 }
 
 .btn:disabled {
@@ -159,7 +158,6 @@ select:focus-visible {
 
 .input:focus {
   border-color: var(--accent-cyan);
-  outline: none;
 }
 
 .app-shell {
@@ -315,7 +313,7 @@ select:focus-visible {
   padding: 7px 8px;
 }
 
-.rainbow-bar-track {
+.progress-bar-track {
   width: 100%;
   height: 6px;
   border-radius: 999px;
@@ -323,21 +321,19 @@ select:focus-visible {
   overflow: hidden;
 }
 
-.rainbow-bar-fill {
+.progress-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff2a85, #ff9900, #ffe600, #22e58a, #00d2ff, #6366f1, #ff2a85);
-  background-size: 200% 100%;
-  animation: rainbowShift 1.8s linear infinite;
+  background: var(--accent-cyan);
   transition: width 160ms var(--ease-out-snappy);
 }
 
-.rainbow-bar-fill.indeterminate {
+.progress-bar-fill.indeterminate {
   width: 45%;
-  animation: rainbowShift 1.4s linear infinite, barSlide 1.3s ease-in-out infinite;
+  animation: barSlide 1.3s ease-in-out infinite;
 }
 
-.rainbow-mini-track {
+.progress-mini-track {
   width: 82px;
   height: 5px;
   border-radius: 999px;
@@ -345,22 +341,11 @@ select:focus-visible {
   overflow: hidden;
 }
 
-.rainbow-mini-fill {
+.progress-mini-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff2a85, #ff9900, #ffe600, #22e58a, #00d2ff, #6366f1, #ff2a85);
-  background-size: 200% 100%;
-  animation: rainbowShift 1.4s linear infinite;
+  background: var(--accent-cyan);
   transition: width 160ms var(--ease-out-snappy);
-}
-
-@keyframes rainbowShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
 }
 
 @keyframes barSlide {
@@ -376,8 +361,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 16px;
+  gap: 8px 12px;
+  padding: 10px 16px;
   background: #0e1119;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -426,7 +411,7 @@ select:focus-visible {
 
 .workspace {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 380px);
   min-height: 0;
   overflow: hidden;
 }
@@ -469,7 +454,12 @@ table.track-table tbody tr {
   cursor: pointer;
 }
 
-table.track-table tbody tr:hover {
+table.track-table tbody tr:nth-child(even):not(.selected, :hover, :focus-within) {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+table.track-table tbody tr:hover,
+table.track-table tbody tr:focus-within {
   background: rgba(255, 255, 255, 0.03);
 }
 
@@ -552,6 +542,50 @@ table.track-table td {
   gap: 14px;
 }
 
+.file-name-field {
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.file-name-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-name-input input {
+  min-width: 0;
+  font-weight: 400;
+}
+
+.cover-picker {
+  position: relative;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.cover-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cover-picker:focus-within {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.cover-error {
+  margin: 0;
+  color: #fda4af;
+  font-size: 12px;
+}
+
 .player-bar {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) minmax(260px, 2fr) auto;
@@ -562,19 +596,9 @@ table.track-table td {
   border-top: 1px solid var(--border-strong);
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(4, 6, 10, 0.78);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 40;
-  padding: 20px;
-}
-
 .modal-card {
-  width: min(880px, 96vw);
+  width: min(880px, calc(100vw - 40px));
+  color: var(--text-primary);
   max-height: 88vh;
   overflow-y: auto;
   background: var(--bg-panel);
@@ -582,6 +606,44 @@ table.track-table td {
   border-radius: 12px;
   padding: 20px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.modal-card::backdrop {
+  background: rgba(4, 6, 10, 0.78);
+}
+
+.settings-dialog {
+  max-width: 540px;
+}
+
+.update-dialog {
+  max-width: 520px;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  color: var(--accent-cyan);
+  background: var(--accent-cyan-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.empty-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.empty-results {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
 }
 
 .drop-overlay {

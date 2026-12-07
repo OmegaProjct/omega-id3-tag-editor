@@ -97,6 +97,7 @@ export interface LookupOutcome {
 }
 
 export interface TrackDraft {
+  fileNameStem?: string;
   metadata: TrackMetadata;
   candidates: TagCandidate[];
   customCoverPath?: string | null;

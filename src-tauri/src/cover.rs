@@ -78,7 +78,7 @@ pub async fn download_and_prepare_cover(raw_url: &str) -> Result<(Vec<u8>, Strin
     let mut current = validate_cover_url(raw_url)?;
 
     for _ in 0..=MAX_REDIRECTS {
-        let resp = client
+        let mut resp = client
             .get(current.clone())
             .header("Accept", "image/*")
             .send()
@@ -118,12 +118,12 @@ pub async fn download_and_prepare_cover(raw_url: &str) -> Result<(Vec<u8>, Strin
             }
         }
 
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| format!("Fehler beim Lesen des Covers: {e}"))?;
-        if bytes.len() > MAX_COVER_BYTES {
-            return Err("Cover überschreitet 8-MB-Limit".to_string());
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|e| format!("Fehler beim Lesen des Covers: {e}"))? {
+            if chunk.len() > MAX_COVER_BYTES - bytes.len() {
+                return Err("Cover überschreitet 8-MB-Limit".to_string());
+            }
+            bytes.extend_from_slice(&chunk);
         }
 
         return normalize_cover_bytes(&bytes);

@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { Image as ImageIcon, Play, Search, Trash2, AlertTriangle, Check } from 'lucide-react';
 import { getTranslations } from '../i18n';
 import type { Language, ScannedTrack, TagCandidate, TrackDraft, TrackMetadata } from '../types';
 
 interface InspectorPaneProps {
   lang: Language;
+  busy: boolean;
   selectedTracks: ScannedTrack[];
   drafts: Record<string, TrackDraft>;
   playingPath: string | null;
@@ -29,6 +29,7 @@ const EMPTY_META: TrackMetadata = {
 
 export function InspectorPane({
   lang,
+  busy,
   selectedTracks,
   drafts,
   playingPath,
@@ -45,16 +46,25 @@ export function InspectorPane({
   const [searchArtist, setSearchArtist] = useState('');
   const [searchTitle, setSearchTitle] = useState('');
   const [searching, setSearching] = useState(false);
+  const searchRequest = useRef(0);
+  const coverRequest = useRef(0);
+  const [searchError, setSearchError] = useState(false);
   const [manualResults, setManualResults] = useState<TagCandidate[]>([]);
 
   // Batch edit fields
   const [batchFields, setBatchFields] = useState<Partial<TrackMetadata>>({});
+  const [coverError, setCoverError] = useState(false);
   const [batchCoverB64, setBatchCoverB64] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setEmbeddedCover(null);
+    coverRequest.current += 1;
+    setCoverError(false);
     setRemoteCoverPreview(null);
+    searchRequest.current += 1;
+    setSearching(false);
+    setSearchError(false);
     setManualResults([]);
 
     if (!single) return;
@@ -73,8 +83,9 @@ export function InspectorPane({
 
     return () => {
       active = false;
+      searchRequest.current += 1;
     };
-  }, [single?.filePath]);
+  }, [single?.filePath, single?.id]);
 
   const draftCoverUrl = singleDraft?.metadata.coverUrl || '';
   useEffect(() => {
@@ -97,7 +108,7 @@ export function InspectorPane({
 
   if (selectedTracks.length === 0) {
     return (
-      <aside className="inspector-pane">
+      <aside className="inspector-pane" inert={busy}>
         <div style={{ color: 'var(--text-secondary)', marginTop: 24, textAlign: 'center' }}>
           {tr.inspectorEmpty}
         </div>
@@ -105,19 +116,33 @@ export function InspectorPane({
     );
   }
 
-  const pickImageAsDataUrl = async (): Promise<string | null> => {
-    const selected = await openDialog({
-      multiple: false,
-      filters: [{ name: 'Cover', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
-    });
-    if (!selected || typeof selected !== 'string') return null;
-    // Load via backend as remote/local or FileReader? Wait: we can use customCoverPath directly, or let's read via <input type="file">!
-    return selected;
-  };
+  const coverPicker = (onLoad: (dataUrl: string) => void) => (
+    <label className="btn cover-picker">
+      <ImageIcon size={14} aria-hidden="true" /> {tr.chooseCover}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file) return;
+          const request = ++coverRequest.current;
+          setCoverError(file.size > 8 * 1024 * 1024);
+          if (file.size > 8 * 1024 * 1024) return;
+          const reader = new FileReader();
+          reader.onerror = () => { if (request === coverRequest.current) setCoverError(true); };
+          reader.onload = () => {
+            if (request === coverRequest.current && typeof reader.result === 'string') onLoad(reader.result);
+          };
+          reader.readAsDataURL(file);
+        }}
+      />
+    </label>
+  );
 
   if (!single) {
     return (
-      <aside className="inspector-pane">
+      <aside className="inspector-pane" inert={busy}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0, fontSize: 15 }}>
             {tr.inspectorBatch} ({selectedTracks.length})
@@ -147,21 +172,8 @@ export function InspectorPane({
               style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-strong)' }}
             />
           )}
-          <label className="btn" style={{ justifyContent: 'center' }}>
-            <ImageIcon size={14} /> {tr.chooseCover}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => setBatchCoverB64(typeof reader.result === 'string' ? reader.result : null);
-                reader.readAsDataURL(file);
-              }}
-            />
-          </label>
+          {coverPicker(setBatchCoverB64)}
+          {coverError && <p className="cover-error" role="alert">{tr.coverReadError}</p>}
         </div>
 
         <button
@@ -179,6 +191,7 @@ export function InspectorPane({
     );
   }
 
+  const originalStem = single.fileName.replace(/\.mp3$/i, '');
   const activeMeta: TrackMetadata = singleDraft?.metadata ?? single.tags;
   const activeCover = singleDraft?.removeCover
     ? null
@@ -228,37 +241,31 @@ export function InspectorPane({
   };
 
   const runManualSearch = async () => {
+    const request = ++searchRequest.current;
     setSearching(true);
+    setSearchError(false);
+    setManualResults([]);
     try {
       const res = await invoke<TagCandidate[]>('search_online_candidates', {
         artist: searchArtist,
         title: searchTitle,
       });
-      setManualResults(res);
+      if (request === searchRequest.current) setManualResults(res);
+    } catch {
+      if (request === searchRequest.current) setSearchError(true);
     } finally {
-      setSearching(false);
+      if (request === searchRequest.current) setSearching(false);
     }
   };
 
   const allCandidates = manualResults.length > 0 ? manualResults : singleDraft?.candidates ?? [];
 
   return (
-    <aside className="inspector-pane">
+    <aside className="inspector-pane" inert={busy}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ minWidth: 0 }}>
           <h3 style={{ margin: 0, fontSize: 15 }}>{tr.inspectorSingle}</h3>
-          <div
-            style={{
-              fontSize: 11.5,
-              color: 'var(--text-secondary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-            title={single.fileName}
-          >
-            {single.fileName}
-          </div>
+
         </div>
         <button
           className="btn"
@@ -272,6 +279,35 @@ export function InspectorPane({
           <Play size={14} />
         </button>
       </div>
+
+      <label className="file-name-field">
+        <span>{tr.fileNameLabel}</span>
+        <span className="file-name-input">
+          <input
+            className="input"
+            value={singleDraft?.fileNameStem ?? originalStem}
+            title={single.filePath}
+            maxLength={250}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              onUpdateSingleDraft(single.filePath, (draft) => ({
+                ...draft,
+                fileNameStem: value === originalStem ? undefined : value,
+              }));
+            }}
+            onBlur={(event) => {
+              const value = event.currentTarget.value.replace(/\.mp3$/i, '');
+              if (value !== event.currentTarget.value) {
+                onUpdateSingleDraft(single.filePath, (draft) => ({
+                  ...draft,
+                  fileNameStem: value === originalStem ? undefined : value,
+                }));
+              }
+            }}
+          />
+          <span aria-hidden="true">.mp3</span>
+        </span>
+      </label>
 
       {singleDraft?.nameMismatch && (
         <div className="badge badge-mismatch" style={{ padding: '7px 10px', justifyContent: 'flex-start' }}>
@@ -303,47 +339,15 @@ export function InspectorPane({
           )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-          <label className="btn" style={{ justifyContent: 'center', fontSize: 12 }}>
-            <ImageIcon size={13} /> {tr.chooseCover}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => {
-                  const dataUrl = typeof reader.result === 'string' ? reader.result : null;
-                  if (!dataUrl) return;
-                  onUpdateSingleDraft(single.filePath, (cur) => ({
-                    ...ensureDraft(cur),
-                    customCoverBase64: dataUrl,
-                    customCoverPath: null,
-                    removeCover: false,
-                  }));
-                };
-                reader.readAsDataURL(file);
-              }}
-            />
-          </label>
-          <button
-            className="btn"
-            type="button"
-            style={{ justifyContent: 'center', fontSize: 12 }}
-            onClick={async () => {
-              const chosen = await pickImageAsDataUrl();
-              if (!chosen) return;
-              onUpdateSingleDraft(single.filePath, (cur) => ({
-                ...ensureDraft(cur),
-                customCoverPath: chosen,
-                customCoverBase64: null,
-                removeCover: false,
-              }));
-            }}
-          >
-            {tr.chooseCover} (PC)
-          </button>
+          {coverPicker((dataUrl) => {
+            onUpdateSingleDraft(single.filePath, (cur) => ({
+              ...ensureDraft(cur),
+              customCoverBase64: dataUrl,
+              customCoverPath: null,
+              removeCover: false,
+            }));
+          })}
+          {coverError && <p className="cover-error" role="alert">{tr.coverReadError}</p>}
           {(activeCover || single.hasCover) && (
             <button
               className="btn btn-danger"
@@ -424,7 +428,8 @@ export function InspectorPane({
           </button>
         </div>
 
-        {allCandidates.length > 0 && (
+        {searchError && <p role="alert">{tr.searchFailed}</p>}
+      {allCandidates.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{tr.candidatesTitle}</div>
             {allCandidates.map((cand, idx) => (

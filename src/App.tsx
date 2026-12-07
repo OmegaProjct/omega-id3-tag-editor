@@ -145,10 +145,15 @@ export function App() {
   const [autoPlayTrigger, setAutoPlayTrigger] = useState(0);
 
   const tr = getTranslations(settings.language);
+  const operationRef = useRef(false);
   const tracksRef = useRef(tracks);
   tracksRef.current = tracks;
   const overwriteRef = useRef(overwriteExisting);
   overwriteRef.current = overwriteExisting;
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
 
   useEffect(() => {
     invoke<AppSettings>('get_settings').then(setSettings).catch(() => {});
@@ -189,12 +194,14 @@ export function App() {
       if (!baseTrack) return;
       const ow = overwriteRef.current;
       setDrafts((prev) => {
-        const existingMeta = prev[out.filePath]?.metadata ?? { ...baseTrack.tags };
+        const draft = prev[out.filePath];
+        const existingMeta = draft?.metadata ?? baseTrack.tags;
         if (out.best) {
           const b = out.best;
           return {
             ...prev,
             [out.filePath]: {
+              ...draft,
               metadata: {
                 ...existingMeta,
                 title: ow || !existingMeta.title ? b.title || existingMeta.title : existingMeta.title,
@@ -224,6 +231,7 @@ export function App() {
           return {
             ...prev,
             [out.filePath]: {
+              ...draft,
               metadata: existingMeta,
               candidates: out.candidates,
             },
@@ -256,7 +264,8 @@ export function App() {
   recursiveRef.current = recursive;
 
   const ingestPaths = async (paths: string[], trackFolders = false) => {
-    if (paths.length === 0) return;
+    if (paths.length === 0 || operationRef.current) return;
+    operationRef.current = true;
     if (trackFolders) {
       setRecentFolders((prev) => Array.from(new Set([...prev, ...paths])));
     }
@@ -268,6 +277,7 @@ export function App() {
         recursive: recursiveRef.current,
         rules: rulesRef.current,
       });
+      if (scanned.length === 0) setStatusBanner({ kind: 'info', text: getTranslations(document.documentElement.lang === 'en' ? 'en' : 'de').noMp3 });
       setTracks((prev) => {
         const byPath = new Map(prev.map((t) => [t.filePath.toLowerCase(), t]));
         for (const item of scanned) {
@@ -278,6 +288,7 @@ export function App() {
     } catch (err) {
       setStatusBanner({ kind: 'error', text: String(err) });
     } finally {
+      operationRef.current = false;
       setScanning(false);
     }
   };
@@ -313,9 +324,11 @@ export function App() {
       if (filterTab === 'drafts' && !drafts[t.filePath]) return false;
       if (filterTab !== 'all' && filterTab !== 'drafts' && t.bucket !== filterTab) return false;
       if (!q) return true;
-      const d = drafts[t.filePath]?.metadata ?? t.tags;
+      const draft = drafts[t.filePath];
+      const d = draft?.metadata ?? t.tags;
       return (
         t.fileName.toLowerCase().includes(q) ||
+        Boolean(draft?.fileNameStem?.toLowerCase().includes(q)) ||
         d.title.toLowerCase().includes(q) ||
         d.artist.toLowerCase().includes(q) ||
         d.album.toLowerCase().includes(q)
@@ -328,6 +341,10 @@ export function App() {
     return tracks.filter((t) => set.has(t.filePath));
   }, [tracks, selectedPaths]);
 
+  const selectedPathSet = useMemo(() => new Set(selectedPaths), [selectedPaths]);
+  const visiblePathSet = useMemo(() => new Set(visibleTracks.map((t) => t.filePath)), [visibleTracks]);
+  const allVisibleSelected = visiblePathSet.size > 0 && visibleTracks.every((t) => selectedPathSet.has(t.filePath));
+
   const playerTrack = useMemo(
     () => tracks.find((t) => t.filePath === playerTrackPath) ?? null,
     [tracks, playerTrackPath],
@@ -338,40 +355,36 @@ export function App() {
     [visibleTracks, playerTrackPath],
   );
 
-  const handleScanFolders = async (defaultPath?: string) => {
+  const pickMusic = async (directory: boolean, defaultPath?: string) => {
+    if (operationRef.current) return;
     setAddMenuOpen(false);
-    const res = await openDialog({
-      directory: true,
-      multiple: true,
-      defaultPath: defaultPath ?? dropboxDir ?? undefined,
-    });
-    if (!res) return;
-    const list = Array.isArray(res) ? res : [res];
-    await ingestPaths(list, true);
-  };
-
-  const handleAddFiles = async () => {
-    setAddMenuOpen(false);
-    const res = await openDialog({
-      multiple: true,
-      defaultPath: dropboxDir ?? undefined,
-      filters: [{ name: 'MP3 Audio', extensions: ['mp3'] }],
-    });
-    if (!res) return;
-    const list = Array.isArray(res) ? res : [res];
-    await ingestPaths(list, false);
+    try {
+      const result = await openDialog({
+        directory,
+        multiple: true,
+        defaultPath: defaultPath ?? dropboxDir ?? undefined,
+        filters: directory ? undefined : [{ name: 'MP3 Audio', extensions: ['mp3'] }],
+      });
+      if (result) await ingestPaths(Array.isArray(result) ? result : [result], directory);
+    } catch (err) {
+      setStatusBanner({ kind: 'error', text: String(err) });
+    }
   };
 
   const handleSaveRules = async (nextRules: RuleMatrixConfig) => {
-    setRules(nextRules);
+    if (operationRef.current) return;
+    operationRef.current = true;
     try {
       await invoke('save_rule_presets_cmd', { presets: [nextRules] });
-    } catch {
-      // non-fatal
-    }
-    if (tracks.length > 0) {
       const updated = await invoke<ScannedTrack[]>('reclassify_tracks', { tracks, rules: nextRules });
+      rulesRef.current = nextRules;
+      setRules(nextRules);
       setTracks(updated);
+      setStatusBanner(null);
+    } catch (err) {
+      setStatusBanner({ kind: 'error', text: String(err) });
+    } finally {
+      operationRef.current = false;
     }
   };
 
@@ -381,7 +394,9 @@ export function App() {
   };
 
   const setLanguage = (lang: Language) => {
-    void handleSaveSettings({ ...settings, language: lang });
+    void handleSaveSettings({ ...settings, language: lang }).catch((err) => {
+      setStatusBanner({ kind: 'error', text: String(err) });
+    });
   };
 
   const handleRowClick = (idx: number, path: string, e: React.MouseEvent) => {
@@ -403,8 +418,7 @@ export function App() {
     }
   };
 
-  const toggleCheckbox = (path: string, idx: number, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggleCheckbox = (path: string, idx: number) => {
     setSelectedPaths((prev) =>
       prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path],
     );
@@ -412,7 +426,8 @@ export function App() {
   };
 
   const runBatchLookup = async (targetTracks: ScannedTrack[]) => {
-    if (targetTracks.length === 0) return;
+    if (targetTracks.length === 0 || operationRef.current) return;
+    operationRef.current = true;
     setStatusBanner(null);
     const queuedMap: Record<string, TrackWorkState> = {};
     for (const t of targetTracks) {
@@ -439,11 +454,12 @@ export function App() {
       const matchedCount = outcomes.filter((o) => Boolean(o.best)).length;
       setStatusBanner({
         kind: 'info',
-        text: `${matchedCount}/${outcomes.length} ${tr.tracksCount}`,
+        text: `${matchedCount}/${targetTracks.length} ${tr.lookupMatched}`,
       });
     } catch (err) {
       setStatusBanner({ kind: 'error', text: String(err) });
     } finally {
+      operationRef.current = false;
       setLookupProgress(null);
       setTrackWorkStates({});
     }
@@ -482,7 +498,8 @@ export function App() {
 
   const handleSaveDrafts = async () => {
     const targetPaths = Object.keys(drafts);
-    if (targetPaths.length === 0) return;
+    if (targetPaths.length === 0 || operationRef.current) return;
+    operationRef.current = true;
 
     setStatusBanner(null);
     const queuedMap: Record<string, TrackWorkState> = {};
@@ -491,10 +508,17 @@ export function App() {
     setSaveProgress({ completed: 0, total: targetPaths.length, filePath: '', phase: 'saving' });
 
     try {
+      const tagsByPath = new Map(tracks.map((t) => [t.filePath, t.tags]));
       const requests = targetPaths.map((filePath) => {
         const d = drafts[filePath];
+        const tags = tagsByPath.get(filePath);
+        const renameOnly = d.fileNameStem !== undefined && tags !== undefined
+          && !d.removeCover && !d.customCoverPath && !d.customCoverBase64
+          && Object.entries(d.metadata).every(([key, value]) => tags[key as keyof TrackMetadata] === value);
         return {
           filePath,
+          fileNameStem: d.fileNameStem ?? null,
+          renameOnly,
           metadata: d.metadata,
           customCoverPath: d.customCoverPath ?? null,
           customCoverBase64: d.customCoverBase64 ?? null,
@@ -512,9 +536,10 @@ export function App() {
       const failedSet = new Set<string>();
       const errors: string[] = [];
 
-      results.forEach((res, i) => {
+      const refreshedByPath = new Map(refreshed.map((track) => [track.filePath, track]));
+      results.forEach((res) => {
         if (res.success) {
-          const updated = refreshed.find((r) => r.filePath === res.newPath) ?? refreshed[i];
+          const updated = refreshedByPath.get(res.newPath);
           if (updated) refreshedByOldPath.set(res.oldPath, updated);
         } else {
           failedSet.add(res.oldPath);
@@ -545,9 +570,14 @@ export function App() {
     } catch (err) {
       setStatusBanner({ kind: 'error', text: String(err) });
     } finally {
+      operationRef.current = false;
       setSaveProgress(null);
       setTrackWorkStates({});
     }
+  };
+
+  const discardDrafts = () => {
+    if (!operationRef.current && window.confirm(tr.discardConfirm)) setDrafts({});
   };
 
   const startAutoPlay = (t: ScannedTrack) => {
@@ -588,18 +618,19 @@ export function App() {
     if (st === 'done') return null;
     const pct = st === 'fingerprint' ? 45 : st === 'saving' ? 65 : 82;
     return (
-      <div className="rainbow-mini-track" title={st}>
-        <div className="rainbow-mini-fill" style={{ width: `${pct}%` }} />
+      <div className="progress-mini-track" title={st}>
+        <div className="progress-mini-fill" style={{ width: `${pct}%` }} />
       </div>
     );
   };
 
   const incompleteTracks = useMemo(
-    () => tracks.filter((t) => t.bucket === 'partial' || t.bucket === 'minimal'),
+    () => tracks.filter((t) => t.bucket !== 'complete'),
     [tracks],
   );
 
   const activeBatch = lookupProgress || saveProgress;
+  const busy = scanning || Boolean(activeBatch);
   const activeBatchPct =
     activeBatch && activeBatch.total > 0
       ? Math.round((activeBatch.completed / activeBatch.total) * 100)
@@ -618,19 +649,19 @@ export function App() {
         recursive={recursive}
         overwriteExisting={overwriteExisting}
         renameFiles={renameFiles}
-        hasDrafts={counts.drafts > 0}
+        hasDrafts={!busy && counts.drafts > 0}
         hasTracks={tracks.length > 0}
         hasPreviousFolders={recentFolders.length > 0}
         hasDropbox={Boolean(dropboxDir)}
         updateInfo={updateInfo}
-        onScanFolders={() => void handleScanFolders()}
-        onAddFiles={() => void handleAddFiles()}
-        onOpenDropboxFolder={() => void handleScanFolders(dropboxDir ?? undefined)}
+        onScanFolders={() => void pickMusic(true)}
+        onAddFiles={() => void pickMusic(false)}
+        onOpenDropboxFolder={() => void pickMusic(true, dropboxDir ?? undefined)}
         onRescanFolders={() => void ingestPaths(recentFolders, false)}
         onSaveDrafts={() => void handleSaveDrafts()}
-        onDiscardDrafts={() => setDrafts({})}
+        onDiscardDrafts={discardDrafts}
         onExit={() => void invoke('exit_app_cmd')}
-        onOpenRules={() => setRulesModalOpen(true)}
+        onOpenRules={() => { if (!operationRef.current) setRulesModalOpen(true); }}
         onOpenSettings={() => setSettingsModalOpen(true)}
         onSelectAll={() => setSelectedPaths(visibleTracks.map((t) => t.filePath))}
         onClearSelection={() => setSelectedPaths([])}
@@ -649,33 +680,34 @@ export function App() {
           <button
             className="btn btn-primary add-split-main"
             type="button"
-            disabled={scanning}
-            onClick={() => void handleScanFolders()}
+            disabled={busy}
+            onClick={() => void pickMusic(true)}
           >
             <FolderOpen size={15} /> {tr.addMusic}
           </button>
           <button
             className="btn btn-primary add-split-caret"
             type="button"
-            disabled={scanning}
-            aria-label={tr.addMusic}
+            disabled={busy}
+            aria-expanded={addMenuOpen}
+            aria-label={tr.addOptions}
             onClick={() => setAddMenuOpen((o) => !o)}
           >
             <ChevronDown size={14} />
           </button>
           {addMenuOpen && (
             <div className="menu-dropdown" style={{ top: 'calc(100% + 4px)', minWidth: 230 }}>
-              <button type="button" className="menu-dropdown-item" onClick={() => void handleScanFolders()}>
+              <button type="button" className="menu-dropdown-item" onClick={() => void pickMusic(true)}>
                 <FolderOpen size={14} /> <span>{tr.addFolders}</span>
               </button>
-              <button type="button" className="menu-dropdown-item" onClick={() => void handleAddFiles()}>
+              <button type="button" className="menu-dropdown-item" onClick={() => void pickMusic(false)}>
                 <FileAudio size={14} /> <span>{tr.addFiles}</span>
               </button>
               {dropboxDir && (
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => void handleScanFolders(dropboxDir)}
+                  onClick={() => void pickMusic(true, dropboxDir)}
                 >
                   <FolderOpen size={14} /> <span>{tr.openDropbox}</span>
                 </button>
@@ -696,25 +728,27 @@ export function App() {
           )}
         </div>
 
-        <button className="btn" type="button" onClick={() => setRulesModalOpen(true)}>
+        <button className="btn" type="button" disabled={busy} onClick={() => setRulesModalOpen(true)}>
           <SlidersHorizontal size={15} /> {tr.ruleMatrix}
         </button>
 
-        <div className="filter-tabs" role="tablist">
+        <div className="filter-tabs" role="group" aria-label={tr.filterTracks}>
           {(
             [
               ['all', tr.all, counts.all],
               ['complete', tr.complete, counts.complete],
               ['partial', tr.partial, counts.partial],
               ['minimal', tr.minimal, counts.minimal],
+              ...(counts.unassigned > 0 || filterTab === 'unassigned'
+                ? [['unassigned', tr.unassigned, counts.unassigned]]
+                : []),
               ['drafts', tr.pendingChanges, counts.drafts],
             ] as Array<[FilterTab, string, number]>
           ).map(([id, label, count]) => (
             <button
               key={id}
               type="button"
-              role="tab"
-              aria-selected={filterTab === id}
+              aria-pressed={filterTab === id}
               className={`filter-tab ${filterTab === id ? 'active' : ''}`}
               onClick={() => setFilterTab(id)}
             >
@@ -735,6 +769,7 @@ export function App() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tr.searchPlaceholder}
+            aria-label={tr.searchPlaceholder}
           />
         </div>
 
@@ -752,7 +787,7 @@ export function App() {
               <button
                 className="btn"
                 type="button"
-                disabled={selectedTracks.length === 0 || Boolean(saveProgress)}
+                disabled={selectedTracks.length === 0 || busy}
                 onClick={() => void runBatchLookup(selectedTracks)}
               >
                 <Sparkles size={14} /> {tr.autoTagSelected} ({selectedTracks.length})
@@ -760,7 +795,7 @@ export function App() {
               <button
                 className="btn"
                 type="button"
-                disabled={incompleteTracks.length === 0 || Boolean(saveProgress)}
+                disabled={incompleteTracks.length === 0 || busy}
                 onClick={() => void runBatchLookup(incompleteTracks)}
               >
                 <Sparkles size={14} /> {tr.autoTagMissing} ({incompleteTracks.length})
@@ -770,14 +805,14 @@ export function App() {
 
           {counts.drafts > 0 && (
             <>
-              <button className="btn btn-success" type="button" disabled={Boolean(saveProgress)} onClick={() => void handleSaveDrafts()}>
+              <button className="btn btn-success" type="button" disabled={busy} onClick={() => void handleSaveDrafts()}>
                 <Save size={14} /> {saveProgress ? tr.phaseSaving : `${tr.saveSelected} (${counts.drafts})`}
               </button>
               <button
                 className="btn"
                 type="button"
-                disabled={Boolean(saveProgress)}
-                onClick={() => setDrafts({})}
+                disabled={busy}
+                onClick={discardDrafts}
                 title={tr.discardDrafts}
               >
                 <Trash2 size={14} />
@@ -789,7 +824,7 @@ export function App() {
 
       {/* Main Split Workspace */}
       <main className="workspace">
-        <section className="table-pane">
+        <section className="table-pane" aria-label={tr.trackList}>
           <div
             style={{
               display: 'flex',
@@ -810,11 +845,12 @@ export function App() {
                 disabled={visibleTracks.length === 0}
                 onClick={() =>
                   setSelectedPaths(
-                    selectedPaths.length === visibleTracks.length ? [] : visibleTracks.map((t) => t.filePath),
+                    allVisibleSelected ? selectedPaths.filter((p) => !visiblePathSet.has(p))
+                      : [...new Set([...selectedPaths, ...visiblePathSet])],
                   )
                 }
               >
-                {selectedPaths.length === visibleTracks.length && visibleTracks.length > 0
+                {allVisibleSelected
                   ? tr.clearSelection
                   : tr.selectAll}
               </button>
@@ -838,7 +874,7 @@ export function App() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {statusBanner && (
-                <span className={`badge ${statusBanner.kind === 'error' ? 'badge-minimal' : 'badge-complete'}`}>
+                <span role={statusBanner.kind === 'error' ? 'alert' : 'status'} className={`badge ${statusBanner.kind === 'error' ? 'badge-minimal' : 'badge-complete'}`}>
                   {statusBanner.text}
                 </span>
               )}
@@ -873,9 +909,9 @@ export function App() {
                   </span>
                 )}
               </div>
-              <div className="rainbow-bar-track">
+              <div className="progress-bar-track" role="progressbar" aria-label={tr.progress} aria-valuenow={scanning ? undefined : activeBatchPct}>
                 <div
-                  className={`rainbow-bar-fill ${scanning ? 'indeterminate' : ''}`}
+                  className={`progress-bar-fill ${scanning ? 'indeterminate' : ''}`}
                   style={!scanning ? { width: `${activeBatchPct}%` } : undefined}
                 />
               </div>
@@ -895,22 +931,25 @@ export function App() {
                 textAlign: 'center',
               }}
             >
-              <img src="/logo.png" alt="" style={{ width: 84, height: 84, borderRadius: '50%', opacity: 0.9 }} />
-              <h2 style={{ margin: 0, fontSize: 18 }}>{tr.emptyTitle}</h2>
+              <div className="empty-icon"><FileAudio size={25} aria-hidden="true" /></div>
+              <h2 className="empty-heading">{tr.emptyTitle}</h2>
               <p style={{ margin: 0, maxWidth: 480, color: 'var(--text-secondary)' }}>{tr.emptyHint}</p>
               <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button className="btn btn-primary" type="button" onClick={() => void handleScanFolders()}>
+                <button className="btn btn-primary" type="button" onClick={() => void pickMusic(true)}>
                   <FolderOpen size={15} /> {tr.addFolders}
                 </button>
-                <button className="btn" type="button" onClick={() => void handleAddFiles()}>
+                <button className="btn" type="button" onClick={() => void pickMusic(false)}>
                   <FileAudio size={15} /> {tr.addFiles}
                 </button>
-                {dropboxDir && (
-                  <button className="btn" type="button" onClick={() => void handleScanFolders(dropboxDir)}>
-                    <FolderOpen size={15} /> {tr.openDropbox}
-                  </button>
-                )}
+
               </div>
+            </div>
+          ) : visibleTracks.length === 0 ? (
+            <div className="empty-results">
+              <h2 className="empty-heading">{tr.noResults}</h2>
+              <button type="button" className="btn" onClick={() => { setSearchQuery(''); setFilterTab('all'); }}>
+                {tr.resetFilters}
+              </button>
             </div>
           ) : (
             <div className="table-scroll">
@@ -935,9 +974,10 @@ export function App() {
                 </thead>
                 <tbody>
                   {visibleTracks.map((t, idx) => {
-                    const isSelected = selectedPaths.includes(t.filePath);
+                    const isSelected = selectedPathSet.has(t.filePath);
                     const isPlayerTrack = playerTrackPath === t.filePath;
                     const draft = drafts[t.filePath];
+                    const draftName = draft?.fileNameStem ? `${draft.fileNameStem}.mp3` : null;
                     const hasDraftCover = Boolean(
                       draft && !draft.removeCover && (draft.customCoverBase64 || draft.customCoverPath || draft.metadata.coverUrl),
                     );
@@ -950,20 +990,22 @@ export function App() {
                         className={`${isSelected ? 'selected' : ''} ${isPlayerTrack ? 'playing' : ''}`}
                         onClick={(e) => handleRowClick(idx, t.filePath, e)}
                       >
-                        <td onClick={(e) => toggleCheckbox(t.filePath, idx, e)}>
-                          <input type="checkbox" checked={isSelected} onChange={() => {}} />
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={t.fileName}
+                            checked={isSelected}
+                            onChange={() => toggleCheckbox(t.filePath, idx)}
+                          />
                         </td>
-                        <td
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            startAutoPlay(t);
-                          }}
-                        >
+                        <td onClick={(e) => e.stopPropagation()}>
                           <button
                             className="btn"
                             type="button"
                             style={{ padding: '3px 6px' }}
                             title={tr.playerPlay}
+                            aria-label={`${tr.playerPlay}: ${t.fileName}`}
+                            onClick={() => startAutoPlay(t)}
                           >
                             <Play size={12} />
                           </button>
@@ -972,6 +1014,9 @@ export function App() {
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                             {rowProgress ?? bucketBadge(t.bucket)}
                             {draft && <span className="badge badge-draft">{tr.draftBadge}</span>}
+                            {t.scanError && (
+                              <span className="badge badge-minimal" title={t.scanError}>{tr.scanReadError}</span>
+                            )}
                             {draft?.nameMismatch && (
                               <span className="badge badge-mismatch" title={tr.nameMismatchBadge}>
                                 <AlertTriangle size={11} />
@@ -979,7 +1024,7 @@ export function App() {
                             )}
                           </div>
                         </td>
-                        <td title={t.filePath}>{t.fileName}</td>
+                        <td title={t.filePath} className={draftName ? 'cell-draft' : undefined}>{draftName ?? t.fileName}</td>
                         <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text-secondary)' }}>
                           {formatDuration(t.durationS)}
                         </td>
@@ -1012,6 +1057,7 @@ export function App() {
 
         <InspectorPane
           lang={settings.language}
+          busy={Boolean(saveProgress)}
           selectedTracks={selectedTracks}
           drafts={drafts}
           playingPath={playerTrackPath}

@@ -271,10 +271,9 @@ pub async fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
 #[tauri::command]
 pub async fn install_update_cmd(
     app: AppHandle,
-    download_url: String,
-    asset_name: String,
+    expected_version: String,
 ) -> Result<(), String> {
-    download_and_launch_update(&app, &download_url, &asset_name).await
+    download_and_launch_update(&app, &expected_version).await
 }
 
 #[tauri::command]
@@ -283,7 +282,7 @@ pub fn exit_app_cmd(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn read_audio_for_preview(file_path: String) -> Result<Vec<u8>, String> {
+pub async fn read_audio_for_preview(file_path: String) -> Result<tauri::ipc::Response, String> {
     let path = PathBuf::from(&file_path);
     if !path.is_file()
         || !path
@@ -300,7 +299,8 @@ pub async fn read_audio_for_preview(file_path: String) -> Result<Vec<u8>, String
         return Err("Audiodatei ist größer als 120 MB und wird zum Schutz des Arbeitsspeichers nicht gepuffert".to_string());
     }
 
-    tokio::task::spawn_blocking(move || fs::read(&path).map_err(|e| format!("Lesefehler: {e}")))
+    let bytes = tokio::task::spawn_blocking(move || fs::read(&path).map_err(|e| format!("Lesefehler: {e}")))
         .await
-        .map_err(|e| format!("Audio-Lesetask fehlgeschlagen: {e}"))?
+        .map_err(|e| format!("Audio-Lesetask fehlgeschlagen: {e}"))??;
+    Ok(tauri::ipc::Response::new(bytes))
 }

@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -64,8 +65,7 @@ export function UpdateModal({ open, lang, initialInfo, onClose, onUpdatedInfo }:
     setProgress({ downloadedBytes: 0, totalBytes: info.assetSize });
     try {
       await invoke('install_update_cmd', {
-        downloadUrl: info.downloadUrl,
-        assetName: info.assetName,
+        expectedVersion: info.latestVersion,
       });
     } catch (err) {
       setError(String(err));
@@ -79,112 +79,110 @@ export function UpdateModal({ open, lang, initialInfo, onClose, onUpdatedInfo }:
       : null;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={tr.updateTitle}>
-      <div className="modal-card" style={{ width: 'min(520px, 95vw)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>{tr.updateTitle}</h2>
-          <button className="btn" type="button" onClick={onClose} disabled={downloading} aria-label={tr.close}>
-            <X size={16} />
-          </button>
+    <Modal label={tr.updateTitle} onClose={onClose} className="update-dialog" canClose={!downloading}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <h2 style={{ margin: 0, fontSize: 17 }}>{tr.updateTitle}</h2>
+        <button className="btn" type="button" onClick={onClose} disabled={downloading} aria-label={tr.close}>
+          <X size={16} />
+        </button>
+      </div>
+
+      {checking && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0' }}>
+          <div>{tr.updateChecking}</div>
+          <div className="progress-bar-track">
+            <div className="progress-bar-fill indeterminate" />
+          </div>
         </div>
+      )}
 
-        {checking && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0' }}>
-            <div>{tr.updateChecking}</div>
-            <div className="rainbow-bar-track">
-              <div className="rainbow-bar-fill indeterminate" />
+      {!checking && info && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="badge badge-unassigned">
+              {tr.currentVersion}: v{info.currentVersion}
+            </span>
+            <span className={`badge ${info.updateAvailable ? 'badge-complete' : 'badge-unassigned'}`}>
+              {tr.latestVersion}: v{info.latestVersion}
+            </span>
+          </div>
+
+          {info.updateAvailable ? (
+            <div className="badge badge-complete" style={{ padding: '8px 10px' }}>
+              {tr.updateReadyText}
             </div>
-          </div>
-        )}
+          ) : (
+            <div style={{ color: 'var(--text-secondary)' }}>{tr.updateUpToDate}</div>
+          )}
 
-        {!checking && info && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span className="badge badge-unassigned">
-                {tr.currentVersion}: v{info.currentVersion}
-              </span>
-              <span className={`badge ${info.updateAvailable ? 'badge-complete' : 'badge-unassigned'}`}>
-                {tr.latestVersion}: v{info.latestVersion}
-              </span>
+          {info.notes.trim() && (
+            <pre
+              style={{
+                margin: 0,
+                padding: 10,
+                borderRadius: 8,
+                background: '#0d1017',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-secondary)',
+                fontSize: 12,
+                whiteSpace: 'pre-wrap',
+                maxHeight: 160,
+                overflowY: 'auto',
+                fontFamily: 'inherit',
+              }}
+            >
+              {info.notes.trim()}
+            </pre>
+          )}
+
+          {downloading && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                {tr.updateDownloading} {pct !== null ? `${pct}%` : ''}
+              </div>
+              <div className="progress-bar-track">
+                <div
+                  className={`progress-bar-fill ${pct === null ? 'indeterminate' : ''}`}
+                  style={pct !== null ? { width: `${pct}%` } : undefined}
+                />
+              </div>
             </div>
+          )}
+        </div>
+      )}
 
-            {info.updateAvailable ? (
-              <div className="badge badge-complete" style={{ padding: '8px 10px' }}>
-                {tr.updateReadyText}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-secondary)' }}>{tr.updateUpToDate}</div>
-            )}
+      {error && (
+        <div className="badge badge-minimal" style={{ padding: '8px 10px', marginTop: 10 }}>
+          {error}
+        </div>
+      )}
 
-            {info.notes.trim() && (
-              <pre
-                style={{
-                  margin: 0,
-                  padding: 10,
-                  borderRadius: 8,
-                  background: '#0d1017',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-secondary)',
-                  fontSize: 12,
-                  whiteSpace: 'pre-wrap',
-                  maxHeight: 160,
-                  overflowY: 'auto',
-                  fontFamily: 'inherit',
-                }}
-              >
-                {info.notes.trim()}
-              </pre>
-            )}
-
-            {downloading && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {tr.updateDownloading} {pct !== null ? `${pct}%` : ''}
-                </div>
-                <div className="rainbow-bar-track">
-                  <div
-                    className={`rainbow-bar-fill ${pct === null ? 'indeterminate' : ''}`}
-                    style={pct !== null ? { width: `${pct}%` } : undefined}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {error && (
-          <div className="badge badge-minimal" style={{ padding: '8px 10px', marginTop: 10 }}>
-            {error}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
-          <button className="btn" type="button" onClick={() => void runCheck()} disabled={checking || downloading}>
-            <RefreshCw size={14} /> {tr.updateRecheck}
-          </button>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {info?.releaseUrl && (
-              <button
-                className="btn"
-                type="button"
-                onClick={() => void openUrl(info.releaseUrl)}
-              >
-                <ExternalLink size={14} /> GitHub
-              </button>
-            )}
-            {info?.updateAvailable && info.downloadUrl && (
-              <button
-                className="btn btn-primary"
-                type="button"
-                disabled={downloading}
-                onClick={() => void startInstall()}
-              >
-                <Download size={14} /> {tr.updateInstallNow}
-              </button>
-            )}
-          </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
+        <button className="btn" type="button" onClick={() => void runCheck()} disabled={checking || downloading}>
+          <RefreshCw size={14} /> {tr.updateRecheck}
+        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {info?.releaseUrl && (
+            <button
+              className="btn"
+              type="button"
+              onClick={() => void openUrl(info.releaseUrl)}
+            >
+              <ExternalLink size={14} /> GitHub
+            </button>
+          )}
+          {info?.updateAvailable && info.downloadUrl && (
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={downloading}
+              onClick={() => void startInstall()}
+            >
+              <Download size={14} /> {tr.updateInstallNow}
+            </button>
+          )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -90,6 +90,17 @@ pub fn is_allowed_update_url(raw_url: &str) -> bool {
     ALLOWED_UPDATE_HOSTS.iter().any(|allowed| low == *allowed)
 }
 
+fn is_project_release_asset(raw_url: &str) -> bool {
+    Url::parse(raw_url).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.host_str() == Some("github.com")
+            && url.port().is_none()
+            && url.path().strip_prefix("/OmegaProjct/omega-id3-tag-editor/releases/download/")
+                .and_then(|path| path.split_once('/'))
+                .is_some_and(|(tag, asset)| !tag.is_empty() && !asset.contains('/') && asset.ends_with(".exe"))
+    })
+}
+
 fn sanitize_installer_name(name: &str) -> String {
     let clean: String = name
         .chars()
@@ -127,13 +138,14 @@ pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
         .map_err(|e| format!("Ungültige Release-Antwort: {e}"))?;
 
     let latest = release.tag_name.trim().trim_start_matches('v').to_string();
-    let update_available = is_newer_version(&current, &latest);
+
 
     let exe_asset = release
         .assets
         .into_iter()
-        .find(|a| a.name.to_ascii_lowercase().ends_with(".exe") && is_allowed_update_url(&a.browser_download_url));
+        .find(|a| a.name.to_ascii_lowercase().ends_with(".exe") && is_project_release_asset(&a.browser_download_url));
 
+    let update_available = exe_asset.is_some() && is_newer_version(&current, &latest);
     Ok(UpdateCheckResult {
         current_version: current,
         latest_version: if latest.is_empty() { "0.0.0".to_string() } else { latest },
@@ -153,12 +165,14 @@ pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
 /// Downloads the verified Windows NSIS setup executable into temp and launches it, then exits the app.
 pub async fn download_and_launch_update(
     app: &AppHandle,
-    download_url: &str,
-    asset_name: &str,
+    expected_version: &str,
 ) -> Result<(), String> {
-    if !is_allowed_update_url(download_url) {
-        return Err("Update-URL stammt nicht von einer erlaubten GitHub-Domain".to_string());
+    let release = check_for_updates().await?;
+    if !release.update_available || release.latest_version != expected_version {
+        return Err("Das Update hat sich geändert. Bitte suche erneut nach Updates.".to_string());
     }
+    let download_url = release.download_url.as_deref().ok_or("Kein Installer verfügbar")?;
+    let asset_name = release.asset_name.as_deref().ok_or("Kein Installer verfügbar")?;
 
     let client = reqwest::Client::builder()
         .redirect(Policy::none())
@@ -205,8 +219,8 @@ pub async fn download_and_launch_update(
     }
 
     let safe_name = sanitize_installer_name(asset_name);
-    let target_path: PathBuf = std::env::temp_dir().join(format!("omega_id3_update_{safe_name}"));
-    let mut file = File::create(&target_path).map_err(|e| format!("Temporäre Datei nicht schreibbar: {e}"))?;
+    let target_path: PathBuf = std::env::temp_dir().join(format!("omega_id3_update_{}_{safe_name}", uuid::Uuid::new_v4()));
+    let mut file = File::create_new(&target_path).map_err(|e| format!("Temporäre Datei nicht schreibbar: {e}"))?;
 
     let mut downloaded: u64 = 0;
     while let Some(chunk) = resp.chunk().await.map_err(|e| format!("Lesefehler: {e}"))? {
@@ -224,6 +238,11 @@ pub async fn download_and_launch_update(
                 total_bytes,
             },
         );
+    }
+    if release.asset_size.is_some_and(|expected| expected != downloaded) {
+        drop(file);
+        let _ = std::fs::remove_file(&target_path);
+        return Err("Der Installer wurde nicht vollständig geladen.".to_string());
     }
     file.flush().map_err(|e| format!("Flush-Fehler: {e}"))?;
     drop(file);
@@ -246,6 +265,13 @@ mod tests {
         assert!(is_newer_version("0.1.0", "0.1.1"));
         assert!(!is_newer_version("0.2.0", "v0.2.0"));
         assert!(!is_newer_version("0.2.0", "0.1.9"));
+    }
+
+    #[test]
+    fn installer_must_come_from_this_project() {
+        assert!(is_project_release_asset("https://github.com/OmegaProjct/omega-id3-tag-editor/releases/download/v0.2.0/setup.exe"));
+        assert!(!is_project_release_asset("https://github.com/example/other/releases/download/v1/setup.exe"));
+        assert!(!is_project_release_asset("https://objects.githubusercontent.com/installer.exe"));
     }
 
     #[test]

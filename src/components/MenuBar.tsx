@@ -58,6 +58,7 @@ export function MenuBar(props: MenuBarProps) {
   }, []);
 
   const runAndClose = (fn: () => void) => {
+    barRef.current?.querySelector<HTMLButtonElement>('.menu-trigger[aria-expanded="true"]')?.focus();
     setOpenMenu(null);
     fn();
   };
@@ -80,7 +81,7 @@ export function MenuBar(props: MenuBarProps) {
   );
 
   return (
-    <nav ref={barRef} className="menubar" aria-label="Menüleiste">
+    <nav ref={barRef} className="menubar" aria-label={tr.menuLabel}>
       <div className="menubar-left">
         <div className="menubar-brand">
           <img src="/logo.png" alt="" width={20} height={20} style={{ borderRadius: '50%' }} />
@@ -99,6 +100,7 @@ export function MenuBar(props: MenuBarProps) {
             <button
               type="button"
               className={`menu-trigger ${openMenu === id ? 'open' : ''}`}
+              aria-expanded={openMenu === id}
               onClick={() => setOpenMenu((cur) => (cur === id ? null : id))}
               onMouseEnter={() => {
                 if (openMenu !== null) setOpenMenu(id);
@@ -111,7 +113,7 @@ export function MenuBar(props: MenuBarProps) {
             </button>
 
             {openMenu === id && (
-              <div className="menu-dropdown" role="menu">
+              <div className="menu-dropdown">
                 {id === 'file' && (
                   <>
                     {renderItem(tr.addFolders, props.onScanFolders)}
