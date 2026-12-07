@@ -1,6 +1,6 @@
 [package]
 name = "omega-id3-tag-editor"
-version = "0.2.1"
+version = "0.2.0"
 description = "Omega ID3 Tag Editor — Batch MP3 Tagging, Rule Matrix, Audio Fingerprinting & Preview"
 authors = ["Omega Projects"]
 edition = "2021"
