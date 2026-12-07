@@ -8,6 +8,7 @@ pub mod scanner;
 pub mod scorer;
 pub mod settings;
 pub mod tag_cleaner;
+pub mod updater;
 pub mod writer;
 
 use commands::LookupCancelState;
@@ -32,6 +33,10 @@ pub fn run() {
             commands::load_remote_cover_preview,
             commands::apply_track_changes,
             commands::read_audio_for_preview,
+            commands::get_default_dropbox_dir,
+            commands::check_for_updates_cmd,
+            commands::install_update_cmd,
+            commands::exit_app_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

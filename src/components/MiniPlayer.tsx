@@ -7,7 +7,7 @@ import type { Language, ScannedTrack } from '../types';
 interface MiniPlayerProps {
   lang: Language;
   track: ScannedTrack | null;
-  playTrigger: number;
+  autoPlayTrigger: number;
   onPrev: () => void;
   onNext: () => void;
   hasPrev: boolean;
@@ -22,12 +22,15 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, hasNext }: MiniPlayerProps) {
+export function MiniPlayer({ lang, track, autoPlayTrigger, onPrev, onNext, hasPrev, hasNext }: MiniPlayerProps) {
   const tr = getTranslations(lang);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const blobUrlRef = useRef<string | null>(null);
+  const loadedForPathRef = useRef<string | null>(null);
+  const prevTriggerRef = useRef<number>(autoPlayTrigger);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [loadingAudio, setLoadingAudio] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.8);
@@ -35,31 +38,59 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
   const [error, setError] = useState<string | null>(null);
   const [coverDataUrl, setCoverDataUrl] = useState<string | null>(null);
 
-  // Clean up blob URLs whenever track changes or component unmounts (no Windows OS file locks!)
+  const revokeCurrent = () => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+    loadedForPathRef.current = null;
+  };
+
+  const loadAndPlay = async (target: ScannedTrack) => {
+    setError(null);
+    setLoadingAudio(true);
+    try {
+      const bytes = await invoke<number[]>('read_audio_for_preview', { filePath: target.filePath });
+      revokeCurrent();
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      blobUrlRef.current = url;
+      loadedForPathRef.current = target.filePath;
+      if (audioRef.current) {
+        audioRef.current.src = url;
+        audioRef.current.volume = muted ? 0 : volume;
+        await audioRef.current.play();
+        setIsPlaying(true);
+      }
+    } catch (err) {
+      setError(`${tr.playerError}: ${String(err)}`);
+      setIsPlaying(false);
+    } finally {
+      setLoadingAudio(false);
+    }
+  };
+
+  // When track changes: reset playback, cue metadata immediately, and only auto-play if autoPlayTrigger bumped.
   useEffect(() => {
     let active = true;
-    const revokeCurrent = () => {
-      if (blobUrlRef.current) {
-        URL.revokeObjectURL(blobUrlRef.current);
-        blobUrlRef.current = null;
-      }
-    };
+    const triggerChanged = autoPlayTrigger !== prevTriggerRef.current;
+    prevTriggerRef.current = autoPlayTrigger;
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.removeAttribute('src');
+    }
+    revokeCurrent();
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setError(null);
 
     if (!track) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.removeAttribute('src');
-      }
-      revokeCurrent();
-      setIsPlaying(false);
-      setCurrentTime(0);
       setDuration(0);
       setCoverDataUrl(null);
       return;
     }
 
-    setError(null);
-    setCurrentTime(0);
     setDuration(track.durationS ?? 0);
     setCoverDataUrl(null);
 
@@ -71,35 +102,20 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
         .catch(() => {});
     }
 
-    invoke<number[]>('read_audio_for_preview', { filePath: track.filePath })
-      .then((bytes) => {
-        if (!active) return;
-        revokeCurrent();
-        const blob = new Blob([new Uint8Array(bytes)], { type: 'audio/mpeg' });
-        const url = URL.createObjectURL(blob);
-        blobUrlRef.current = url;
-        if (audioRef.current) {
-          audioRef.current.src = url;
-          audioRef.current.volume = muted ? 0 : volume;
-          void audioRef.current.play().then(() => {
-            if (active) setIsPlaying(true);
-          }).catch(() => {
-            if (active) setIsPlaying(false);
-          });
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(`${tr.playerError}: ${String(err)}`);
-          setIsPlaying(false);
-        }
-      });
+    if (triggerChanged && autoPlayTrigger > 0) {
+      void loadAndPlay(track);
+    }
 
     return () => {
       active = false;
+    };
+  }, [track?.filePath, autoPlayTrigger]);
+
+  useEffect(() => {
+    return () => {
       revokeCurrent();
     };
-  }, [track?.filePath, playTrigger]);
+  }, []);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -109,7 +125,13 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
 
   const togglePlay = () => {
     const audio = audioRef.current;
-    if (!audio || !track) return;
+    if (!audio || !track || loadingAudio) return;
+
+    if (loadedForPathRef.current !== track.filePath) {
+      void loadAndPlay(track);
+      return;
+    }
+
     if (audio.paused) {
       void audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
     } else {
@@ -118,7 +140,6 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
     }
   };
 
-  // Spacebar shortcut outside inputs
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return;
@@ -148,7 +169,6 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
         }}
       />
 
-      {/* Left: Track Info */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
         <div
           style={{
@@ -177,7 +197,7 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
                 {track.tags.title || track.fileName}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {error || track.tags.artist || '—'}
+                {error || track.tags.artist || track.fileName}
               </div>
             </>
           ) : (
@@ -186,7 +206,6 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
         </div>
       </div>
 
-      {/* Center: Controls & Seek */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button className="btn" style={{ padding: '5px 8px' }} onClick={onPrev} disabled={!hasPrev} title={tr.playerPrev}>
@@ -196,7 +215,7 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
             className="btn btn-primary"
             style={{ padding: '6px 14px', borderRadius: 999 }}
             onClick={togglePlay}
-            disabled={!track}
+            disabled={!track || loadingAudio}
             title={isPlaying ? tr.playerPause : tr.playerPlay}
           >
             {isPlaying ? <Pause size={15} /> : <Play size={15} />}
@@ -215,7 +234,7 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
             max={Math.max(duration, 1)}
             step={0.5}
             value={Math.min(currentTime, Math.max(duration, 1))}
-            disabled={!track}
+            disabled={!track || loadedForPathRef.current !== track.filePath}
             onChange={(e) => {
               const next = Number(e.target.value);
               setCurrentTime(next);
@@ -229,7 +248,6 @@ export function MiniPlayer({ lang, track, playTrigger, onPrev, onNext, hasPrev, 
         </div>
       </div>
 
-      {/* Right: Volume */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button className="btn" style={{ padding: '5px 7px' }} onClick={() => setMuted((m) => !m)} type="button">
           {muted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}

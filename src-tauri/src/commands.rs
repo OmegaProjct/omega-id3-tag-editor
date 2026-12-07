@@ -9,6 +9,7 @@ use crate::rules::{classify_track, count_present_attributes, load_rule_presets, 
 use crate::scanner::{read_embedded_cover_data_url, scan_paths, scan_single_mp3};
 use crate::settings::{load_settings, save_settings};
 use crate::tag_cleaner::build_music_hint_from_track;
+use crate::updater::{check_for_updates, download_and_launch_update, UpdateCheckResult};
 use crate::writer::save_track;
 use serde::Serialize;
 use std::fs;
@@ -169,6 +170,7 @@ pub async fn lookup_batch_metadata(
         );
 
         let outcome = resolve_track_metadata(item.file_path.clone(), &hint, fp_res, &settings).await;
+        let _ = app.emit("track-lookup-result", &outcome);
         outcomes.push(outcome);
 
         let _ = app.emit(
@@ -206,14 +208,26 @@ pub async fn load_remote_cover_preview(cover_url: String) -> Result<String, Stri
 
 #[tauri::command]
 pub async fn apply_track_changes(
+    app: AppHandle,
     requests: Vec<TrackSaveRequest>,
     options: SaveOptions,
     rules: RuleMatrixConfig,
 ) -> Result<(Vec<TrackSaveResult>, Vec<ScannedTrack>), String> {
-    let mut results = Vec::with_capacity(requests.len());
+    let total = requests.len();
+    let mut results = Vec::with_capacity(total);
     let mut refreshed = Vec::new();
 
-    for req in requests {
+    for (idx, req) in requests.into_iter().enumerate() {
+        let fp = req.file_path.clone();
+        let _ = app.emit(
+            "save-progress",
+            BatchProgressEvent {
+                completed: idx,
+                total,
+                file_path: fp.clone(),
+                phase: "saving".to_string(),
+            },
+        );
         let res = save_track(req, options.clone()).await;
         if res.success {
             let p = PathBuf::from(&res.new_path);
@@ -224,9 +238,48 @@ pub async fn apply_track_changes(
             refreshed.push(scanned);
         }
         results.push(res);
+        let _ = app.emit(
+            "save-progress",
+            BatchProgressEvent {
+                completed: idx + 1,
+                total,
+                file_path: fp,
+                phase: "done".to_string(),
+            },
+        );
     }
 
     Ok((results, refreshed))
+}
+
+#[tauri::command]
+pub fn get_default_dropbox_dir() -> Option<String> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    let dropbox = PathBuf::from(home).join("Dropbox");
+    if dropbox.is_dir() {
+        Some(dropbox.to_string_lossy().to_string())
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+pub async fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
+    check_for_updates().await
+}
+
+#[tauri::command]
+pub async fn install_update_cmd(
+    app: AppHandle,
+    download_url: String,
+    asset_name: String,
+) -> Result<(), String> {
+    download_and_launch_update(&app, &download_url, &asset_name).await
+}
+
+#[tauri::command]
+pub fn exit_app_cmd(app: AppHandle) {
+    app.exit(0);
 }
 
 #[tauri::command]

@@ -132,5 +132,23 @@ export interface BatchProgressEvent {
   completed: number;
   total: number;
   filePath: string;
-  phase: 'fingerprint' | 'lookup' | 'done';
+  phase: 'fingerprint' | 'lookup' | 'saving' | 'done';
+}
+
+export type TrackWorkState = 'queued' | 'fingerprint' | 'lookup' | 'saving' | 'done';
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  assetName: string | null;
+  assetSize: number | null;
+  downloadUrl: string | null;
+  releaseUrl: string;
+  notes: string;
+}
+
+export interface UpdateProgressEvent {
+  downloadedBytes: number;
+  totalBytes: number | null;
 }

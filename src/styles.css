@@ -169,32 +169,207 @@ select:focus-visible {
   width: 100vw;
 }
 
-.topbar {
+.menubar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  background: var(--bg-panel);
+  padding: 4px 12px;
+  background: #0d1017;
   border-bottom: 1px solid var(--border-subtle);
+  user-select: none;
+  z-index: 30;
 }
 
-.brand {
+.menubar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 2px;
 }
 
-.brand img {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-
-.brand-title {
-  font-size: 15px;
+.menubar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 13px;
+  padding-right: 12px;
+  margin-right: 4px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.menu-root {
+  position: relative;
+}
+
+.menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.menu-trigger:hover,
+.menu-trigger.open {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.menu-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22e58a;
+}
+
+.menu-dropdown {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 240px;
+  padding: 5px;
+  border-radius: 8px;
+  background: #141824;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 45;
+}
+
+.menu-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.menu-dropdown-item:hover:not(:disabled) {
+  background: rgba(6, 182, 212, 0.16);
+}
+
+.menu-dropdown-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu-check {
+  width: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-cyan);
+}
+
+.menu-sep {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 4px 4px;
+}
+
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 229, 138, 0.45);
+  background: rgba(34, 229, 138, 0.14);
+  color: #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.update-pill:hover {
+  background: rgba(34, 229, 138, 0.24);
+}
+
+.add-split-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.add-split-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.add-split-caret {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(6, 16, 22, 0.28);
+  padding: 7px 8px;
+}
+
+.rainbow-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #1a2030;
+  overflow: hidden;
+}
+
+.rainbow-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff2a85, #ff9900, #ffe600, #22e58a, #00d2ff, #6366f1, #ff2a85);
+  background-size: 200% 100%;
+  animation: rainbowShift 1.8s linear infinite;
+  transition: width 160ms var(--ease-out-snappy);
+}
+
+.rainbow-bar-fill.indeterminate {
+  width: 45%;
+  animation: rainbowShift 1.4s linear infinite, barSlide 1.3s ease-in-out infinite;
+}
+
+.rainbow-mini-track {
+  width: 82px;
+  height: 5px;
+  border-radius: 999px;
+  background: #1e2436;
+  overflow: hidden;
+}
+
+.rainbow-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff2a85, #ff9900, #ffe600, #22e58a, #00d2ff, #6366f1, #ff2a85);
+  background-size: 200% 100%;
+  animation: rainbowShift 1.4s linear infinite;
+  transition: width 160ms var(--ease-out-snappy);
+}
+
+@keyframes rainbowShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes barSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
 }
 
 .toolbar {
