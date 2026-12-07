@@ -1,45 +1,33 @@
 const COPY = {
   de: {
-    heroTitle: 'MP3-Sammlungen sauber taggen. Ohne Rätselraten.',
-    heroSub:
-      'Kostenlose Windows-Desktop-App in Rust und Tauri: Ordner vorab scannen, per eigener Regel-Matrix sortieren, Songs über Klang-Fingerabdruck und Musikdatenbanken vervollständigen, probehören und kontrolliert speichern.',
+    heroTitle: 'MP3-Tags bearbeiten und verwalten.',
+    heroSub: 'MP3-Dateien durchsuchen, fehlende Angaben ergänzen und Änderungen vor dem Speichern prüfen.',
     downloadCta: 'Für Windows herunterladen',
-    githubCta: 'Auf GitHub ansehen',
-    downloadNote: 'Direkter Setup-Download für Windows (x64) · Open Source',
-    f1Title: 'Ordner-Vorabscan & Regel-Matrix',
-    f1Body:
-      'Alle MP3-Attribute in einer Tabelle prüfen und pro Gruppe („Hat alles“, „Hat manche“, „Hat nichts“) selbst festlegen, welche Felder Pflicht sind oder fehlen müssen.',
-    f2Title: 'Klang-Erkennung & Katalog-Abgleich',
-    f2Body:
-      'Akustischer Fingerabdruck erkennt auch falsch benannte Dateien; Deezer, Apple/iTunes und MusicBrainz liefern Titel, Album, Jahr, Genre, ISRC und Cover – inklusive Remix-Schutz.',
-    f3Title: 'Sichere Vorschau & Handbearbeitung',
-    f3Body:
-      'Alle Treffer landen zuerst als Entwurf. Vorhandene Tags bleiben standardmäßig geschützt; Einzel- und Sammelbearbeitung erlauben jederzeit manuelle Feinkorrekturen.',
-    f4Title: 'Vorhör-Player & Dropbox-Ordner',
-    f4Body:
-      'Integrierter Player spielt direkt ohne Windows-Dateisperre – du kannst während des Hörens speichern, umbenennen und Änderungen automatisch über deinen Dropbox-Ordner synchronisieren.',
+    downloadNote: 'Für Windows 10 und 11 (64-Bit)',
+    f1Title: 'Ordner scannen und sortieren',
+    f1Body: 'MP3-Dateien und ihre Angaben in einer Tabelle anzeigen. Eigene Regeln ordnen die Dateien nach vorhandenen oder fehlenden Feldern.',
+    f2Title: 'Musik erkennen',
+    f2Body: 'Titel anhand ihres Klangs erkennen und Angaben wie Interpret, Album und Cover aus Musikdatenbanken ergänzen.',
+    f3Title: 'Prüfen und bearbeiten',
+    f3Body: 'Gefundene Angaben vor dem Speichern prüfen und einzelne Dateien oder mehrere gleichzeitig bearbeiten. Vorhandene Tags bleiben standardmäßig geschützt.',
+    f4Title: 'Musik vorhören',
+    f4Body: 'Dateien direkt in der App abspielen und währenddessen bearbeiten, speichern oder umbenennen.',
     imprint: 'Impressum',
     privacy: 'Datenschutz',
   },
   en: {
-    heroTitle: 'Clean MP3 tagging at scale. Without guesswork.',
-    heroSub:
-      'Free Windows desktop app built with Rust and Tauri: pre-scan folders, classify tracks with your own rule matrix, identify songs by audio fingerprint and music catalogs, preview-play, and save safely.',
+    heroTitle: 'Edit and manage MP3 tags.',
+    heroSub: 'Browse MP3 files, fill in missing information, and review changes before saving.',
     downloadCta: 'Download for Windows',
-    githubCta: 'View on GitHub',
-    downloadNote: 'Direct Windows (x64) installer download · Open Source',
-    f1Title: 'Folder Pre-Scan & Rule Matrix',
-    f1Body:
-      'Inspect every ID3 attribute in a spreadsheet view and define custom rules for Complete, Partial, and Empty/Minimal buckets.',
-    f2Title: 'Audio Fingerprinting & Catalog Lookup',
-    f2Body:
-      'Acoustic fingerprints catch mislabeled files; Deezer, Apple/iTunes, and MusicBrainz enrich title, album, year, genre, ISRC, and high-res covers while protecting remixes.',
-    f3Title: 'Draft Preview & Manual Editing',
-    f3Body:
-      'All matches stage as drafts first. Existing tags and covers remain protected by default, with single-track and batch editing anytime.',
-    f4Title: 'Preview Player & Local Dropbox Ready',
-    f4Body:
-      'Built-in player buffers tracks without Windows file locks so you can save and rename files while listening, syncing seamlessly via your local Dropbox folder.',
+    downloadNote: 'For Windows 10 and 11 (64-bit)',
+    f1Title: 'Scan and sort folders',
+    f1Body: 'View MP3 files and their details in a table. Set your own rules to group files by existing or missing fields.',
+    f2Title: 'Identify music',
+    f2Body: 'Identify tracks by their audio and add details such as artist, album, and cover art from music databases.',
+    f3Title: 'Review and edit',
+    f3Body: 'Review matches before saving and edit individual files or multiple files at once. Existing tags are protected by default.',
+    f4Title: 'Preview music',
+    f4Body: 'Play files in the app while editing, saving, or renaming them.',
     imprint: 'Imprint',
     privacy: 'Privacy',
   },
@@ -64,12 +52,10 @@ function applyLang(lang) {
 async function loadReleaseMeta() {
   const metaEl = document.getElementById('releaseMeta');
   const dlBtn = document.getElementById('downloadBtn');
-  const ghBtn = document.getElementById('githubBtn');
   try {
     const resp = await fetch('/api/latest-release');
     if (!resp.ok) return;
     const data = await resp.json();
-    if (data.githubUrl && ghBtn) ghBtn.href = data.githubUrl;
     if (data.available && metaEl) {
       const mb = data.assetSizeBytes ? ` · ${(data.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB` : '';
       metaEl.textContent = `${data.version || ''}${mb}`;

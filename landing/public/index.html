@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Omega ID3 Tag Editor — MP3-Massen-Tagging für Windows</title>
+    <title>Omega ID3 Tag Editor | MP3-Tags für Windows</title>
     <meta
       name="description"
-      content="Desktop-App für Windows in Rust und Tauri: MP3-Ordner vorab scannen, nach eigenen Regeln sortieren, per Klang und Datenbanken taggen, probehören und sicher speichern."
+      content="MP3-Tags unter Windows bearbeiten, Musik erkennen und Änderungen vor dem Speichern prüfen."
     />
     <link rel="canonical" href="https://id3tag.omegaprojects.de/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -14,13 +14,13 @@
     <meta property="og:title" content="Omega ID3 Tag Editor" />
     <meta
       property="og:description"
-      content="MP3-Ordner vorab scannen, frei nach Attribut-Regeln sortieren, per Klang-Fingerabdruck taggen und sauber speichern."
+      content="MP3-Tags bearbeiten, Musik erkennen und Änderungen vor dem Speichern prüfen."
     />
     <meta property="og:url" content="https://id3tag.omegaprojects.de/" />
     <meta property="og:image" content="https://id3tag.omegaprojects.de/logo.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Omega ID3 Tag Editor" />
-    <meta name="twitter:description" content="Batch-MP3-Tag-Editor für Windows mit Ordner-Vorabscan und Klang-Erkennung." />
+    <meta name="twitter:description" content="MP3-Tags unter Windows bearbeiten und Musik erkennen." />
     <meta name="twitter:image" content="https://id3tag.omegaprojects.de/logo.png" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="application/ld+json">
@@ -32,7 +32,7 @@
         "applicationCategory": "MultimediaApplication",
         "url": "https://id3tag.omegaprojects.de/",
         "downloadUrl": "https://id3tag.omegaprojects.de/download/latest",
-        "softwareVersion": "0.2.0",
+        "softwareVersion": "0.2.1",
         "author": {
           "@type": "Organization",
           "name": "Omega Projects",
@@ -59,10 +59,9 @@
         <div class="hero-logo">
           <img src="/logo.png" alt="Omega ID3 Tag Editor" width="120" height="120" />
         </div>
-        <h1 data-i18n="heroTitle">MP3-Sammlungen sauber taggen. Ohne Rätselraten.</h1>
+        <h1 data-i18n="heroTitle">MP3-Tags bearbeiten und verwalten.</h1>
         <p class="hero-sub" data-i18n="heroSub">
-          Kostenlose Windows-Desktop-App in Rust und Tauri: Ordner vorab scannen, per eigener Regel-Matrix sortieren,
-          Songs über Klang-Fingerabdruck und Musikdatenbanken vervollständigen, probehören und kontrolliert speichern.
+          MP3-Dateien durchsuchen, fehlende Angaben ergänzen und Änderungen vor dem Speichern prüfen.
         </p>
 
         <div class="cta-row">
@@ -70,49 +69,35 @@
             <span data-i18n="downloadCta">Für Windows herunterladen</span>
             <span id="releaseMeta" class="release-meta"></span>
           </a>
-          <a
-            id="githubBtn"
-            href="https://github.com/OmegaProjct/omega-id3-tag-editor"
-            class="btn btn-secondary"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-i18n="githubCta"
-          >
-            Auf GitHub ansehen
-          </a>
         </div>
         <p id="downloadNote" class="download-note" data-i18n="downloadNote">
-          Direkter Setup-Download für Windows (x64) · Open Source unter MIT-Lizenz
+          Für Windows 10 und 11 (64-Bit)
         </p>
       </section>
 
       <section class="features-grid" aria-label="Funktionen">
         <article class="feature-card">
-          <h2 data-i18n="f1Title">Ordner-Vorabscan &amp; Regel-Matrix</h2>
+          <h2 data-i18n="f1Title">Ordner scannen und sortieren</h2>
           <p data-i18n="f1Body">
-            Alle MP3-Attribute in einer Tabelle prüfen und pro Gruppe („Hat alles“, „Hat manche“, „Hat nichts“) selbst
-            festlegen, welche Felder Pflicht sind oder fehlen müssen.
+            MP3-Dateien und ihre Angaben in einer Tabelle anzeigen. Eigene Regeln ordnen die Dateien nach vorhandenen oder fehlenden Feldern.
           </p>
         </article>
         <article class="feature-card">
-          <h2 data-i18n="f2Title">Klang-Erkennung &amp; Katalog-Abgleich</h2>
+          <h2 data-i18n="f2Title">Musik erkennen</h2>
           <p data-i18n="f2Body">
-            Akustischer Fingerabdruck erkennt auch falsch benannte Dateien; Deezer, Apple/iTunes und MusicBrainz
-            liefern Titel, Album, Jahr, Genre, ISRC und Cover – inklusive Remix-Schutz.
+            Titel anhand ihres Klangs erkennen und Angaben wie Interpret, Album und Cover aus Musikdatenbanken ergänzen.
           </p>
         </article>
         <article class="feature-card">
-          <h2 data-i18n="f3Title">Sichere Vorschau &amp; Handbearbeitung</h2>
+          <h2 data-i18n="f3Title">Prüfen und bearbeiten</h2>
           <p data-i18n="f3Body">
-            Alle Treffer landen zuerst als Entwurf. Vorhandene Tags bleiben standardmäßig geschützt; Einzel- und
-            Sammelbearbeitung erlauben jederzeit manuelle Feinkorrekturen.
+            Gefundene Angaben vor dem Speichern prüfen und einzelne Dateien oder mehrere gleichzeitig bearbeiten. Vorhandene Tags bleiben standardmäßig geschützt.
           </p>
         </article>
         <article class="feature-card">
-          <h2 data-i18n="f4Title">Vorhör-Player &amp; Dropbox-Ordner</h2>
+          <h2 data-i18n="f4Title">Musik vorhören</h2>
           <p data-i18n="f4Body">
-            Integrierter Player spielt direkt ohne Windows-Dateisperre – du kannst während des Hörens speichern,
-            umbenennen und Änderungen automatisch über deinen Dropbox-Ordner synchronisieren.
+            Dateien direkt in der App abspielen und währenddessen bearbeiten, speichern oder umbenennen.
           </p>
         </article>
       </section>
@@ -124,11 +109,6 @@
         <nav class="footer-links">
           <a href="/impressum.html" data-i18n="imprint">Impressum</a>
           <a href="/datenschutz.html" data-i18n="privacy">Datenschutz</a>
-          <a
-            href="https://github.com/OmegaProjct/omega-id3-tag-editor"
-            target="_blank"
-            rel="noopener noreferrer"
-          >GitHub</a>
         </nav>
       </div>
     </footer>
